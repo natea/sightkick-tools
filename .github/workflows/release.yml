@@ -1,0 +1,123 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.0.0)'
+        required: true
+
+jobs:
+  build-mac-arm64:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install demucs pyinstaller
+
+      - name: Build
+        run: |
+          DEMUCS_PATH=$(python -c "import demucs; import os; print(os.path.dirname(demucs.__file__))")
+          pyinstaller \
+            --onedir \
+            --name demucs-split \
+            --add-data "$DEMUCS_PATH:demucs" \
+            --collect-all numpy \
+            demucs_split.py
+
+      - name: Package
+        run: tar -czf demucs-split-mac-arm64.tar.gz -C dist demucs-split
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-arm64
+          path: demucs-split-mac-arm64.tar.gz
+
+  build-mac-x64:
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install demucs pyinstaller
+
+      - name: Build
+        run: |
+          DEMUCS_PATH=$(python -c "import demucs; import os; print(os.path.dirname(demucs.__file__))")
+          pyinstaller \
+            --onedir \
+            --name demucs-split \
+            --add-data "$DEMUCS_PATH:demucs" \
+            --collect-all numpy \
+            demucs_split.py
+
+      - name: Package
+        run: tar -czf demucs-split-mac-x64.tar.gz -C dist demucs-split
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-x64
+          path: demucs-split-mac-x64.tar.gz
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install demucs pyinstaller
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $demucsPath = python -c "import demucs; import os; print(os.path.dirname(demucs.__file__))"
+          pyinstaller `
+            --onedir `
+            --name demucs-split `
+            --add-data "${demucsPath};demucs" `
+            --collect-all numpy `
+            demucs_split.py
+
+      - name: Package
+        shell: pwsh
+        run: Compress-Archive -Path dist\demucs-split -DestinationPath demucs-split-win-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-x64
+          path: demucs-split-win-x64.zip
+
+  create-release:
+    needs: [build-mac-arm64, build-mac-x64, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.event.inputs.version }}
+          name: v${{ github.event.inputs.version }}
+          generate_release_notes: true
+          files: artifacts/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
