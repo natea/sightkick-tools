@@ -38,36 +38,6 @@ jobs:
           name: mac-arm64
           path: demucs-split-mac-arm64.tar.gz
 
-  build-mac-x64:
-    runs-on: macos-13
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install dependencies
-        run: pip install demucs pyinstaller
-
-      - name: Build
-        run: |
-          DEMUCS_PATH=$(python -c "import demucs; import os; print(os.path.dirname(demucs.__file__))")
-          pyinstaller \
-            --onedir \
-            --name demucs-split \
-            --add-data "$DEMUCS_PATH:demucs" \
-            --collect-all numpy \
-            demucs_split.py
-
-      - name: Package
-        run: tar -czf demucs-split-mac-x64.tar.gz -C dist demucs-split
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mac-x64
-          path: demucs-split-mac-x64.tar.gz
-
   build-windows:
     runs-on: windows-latest
     steps:
@@ -101,7 +71,7 @@ jobs:
           path: demucs-split-win-x64.zip
 
   create-release:
-    needs: [build-mac-arm64, build-mac-x64, build-windows]
+    needs: [build-mac-arm64, build-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
