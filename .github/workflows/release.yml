@@ -43,8 +43,18 @@ jobs:
           security unlock-keychain -p "$MACOS_CI_KEYCHAIN_PWD" build.keychain
           security import certificate.p12 -k build.keychain -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_CI_KEYCHAIN_PWD" build.keychain
-          find dist/demucs-split -name "*.dylib" -o -name "*.so" | xargs -I {} codesign --force --verify --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist {}
-          codesign --force --verify --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist dist/demucs-split/demucs-split
+          # Sign all dylibs and .so files
+          find dist/demucs-split -type f \( -name "*.dylib" -o -name "*.so" \) | xargs -I {} \
+            codesign --force --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist --timestamp {}
+          # Sign executables in bin/ directories (protoc, torch_shm_manager, etc.)
+          find dist/demucs-split -type f -path "*/bin/*" | xargs -I {} \
+            codesign --force --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist --timestamp {}
+          # Sign Python.framework as a whole bundle
+          codesign --force --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist --timestamp \
+            dist/demucs-split/_internal/Python.framework
+          # Sign main executable last
+          codesign --force --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist --timestamp \
+            dist/demucs-split/demucs-split
 
       - name: Notarize
         env:
