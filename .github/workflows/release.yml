@@ -30,6 +30,35 @@ jobs:
             --collect-all numpy \
             demucs_split.py
 
+      - name: Sign binary
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+          MACOS_CERTIFICATE_NAME: ${{ secrets.MACOS_CERTIFICATE_NAME }}
+          MACOS_CI_KEYCHAIN_PWD: ${{ secrets.MACOS_CI_KEYCHAIN_PWD }}
+        run: |
+          echo "$MACOS_CERTIFICATE" | base64 --decode > certificate.p12
+          security create-keychain -p "$MACOS_CI_KEYCHAIN_PWD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$MACOS_CI_KEYCHAIN_PWD" build.keychain
+          security import certificate.p12 -k build.keychain -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$MACOS_CI_KEYCHAIN_PWD" build.keychain
+          find dist/demucs-split -name "*.dylib" -o -name "*.so" | xargs -I {} codesign --force --verify --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist {}
+          codesign --force --verify --sign "$MACOS_CERTIFICATE_NAME" --options runtime --entitlements entitlements.plist dist/demucs-split/demucs-split
+
+      - name: Notarize
+        env:
+          NOTARIZATION_APPLE_ID: ${{ secrets.NOTARIZATION_APPLE_ID }}
+          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
+          NOTARIZATION_PWD: ${{ secrets.NOTARIZATION_PWD }}
+        run: |
+          ditto -c -k --keepParent dist/demucs-split notarization.zip
+          xcrun notarytool submit notarization.zip \
+            --apple-id "$NOTARIZATION_APPLE_ID" \
+            --team-id "$NOTARIZATION_TEAM_ID" \
+            --password "$NOTARIZATION_PWD" \
+            --wait
+
       - name: Package
         run: tar -czf demucs-split-mac-arm64.tar.gz -C dist demucs-split
 
