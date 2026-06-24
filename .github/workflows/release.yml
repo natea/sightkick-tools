@@ -99,7 +99,15 @@ jobs:
           python-version: '3.11'
 
       - name: Install FFmpeg (shared)
-        run: choco install ffmpeg-shared -y
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-lgpl-shared-7.1.zip'
+          Invoke-WebRequest -Uri $url -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
+          $bin = Join-Path (Get-ChildItem ffmpeg -Directory | Select-Object -First 1).FullName 'bin'
+          if (-not (Get-ChildItem $bin -Filter 'avcodec-*.dll')) { throw "FFmpeg shared DLLs not found in $bin" }
+          Write-Host "Adding $bin to PATH"
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
 
       - name: Install dependencies
         run: pip install demucs pyinstaller torchcodec
