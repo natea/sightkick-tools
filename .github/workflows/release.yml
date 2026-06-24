@@ -17,8 +17,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install FFmpeg
+        run: brew install ffmpeg
+
       - name: Install dependencies
-        run: pip install demucs pyinstaller
+        run: pip install demucs pyinstaller torchcodec
 
       - name: Build
         run: |
@@ -28,7 +31,16 @@ jobs:
             --name demucs-split \
             --add-data "$DEMUCS_PATH:demucs" \
             --collect-all numpy \
+            --collect-all torchcodec \
             demucs_split.py
+
+      - name: Verify bundle is self-contained
+        run: |
+          test -d dist/demucs-split/_internal/torchcodec || { echo "torchcodec not bundled"; exit 1; }
+          ls dist/demucs-split/_internal/libavcodec*.dylib >/dev/null || { echo "FFmpeg not bundled"; exit 1; }
+          if find dist/demucs-split -name '*.dylib' -o -name '*.so' | xargs otool -L 2>/dev/null | grep -qE '/opt/homebrew|/usr/local/'; then
+            echo "Bundle still references Homebrew/usr-local libraries"; exit 1
+          fi
 
       - name: Sign binary
         env:
@@ -86,8 +98,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Install FFmpeg (shared)
+        run: choco install ffmpeg-shared -y
+
       - name: Install dependencies
-        run: pip install demucs pyinstaller
+        run: pip install demucs pyinstaller torchcodec
 
       - name: Build
         shell: pwsh
@@ -98,7 +113,14 @@ jobs:
             --name demucs-split `
             --add-data "${demucsPath};demucs" `
             --collect-all numpy `
+            --collect-all torchcodec `
             demucs_split.py
+
+      - name: Verify bundle is self-contained
+        shell: pwsh
+        run: |
+          if (-not (Test-Path dist/demucs-split/_internal/torchcodec)) { throw "torchcodec not bundled" }
+          if (-not (Get-ChildItem dist/demucs-split/_internal -Filter 'avcodec-*.dll')) { throw "FFmpeg not bundled" }
 
       - name: Package
         shell: pwsh
