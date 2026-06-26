@@ -31,12 +31,14 @@ jobs:
             --name demucs-split \
             --add-data "$DEMUCS_PATH:demucs" \
             --collect-all numpy \
+            --collect-all torch \
             --collect-all torchcodec \
             demucs_split.py
 
       - name: Verify bundle is self-contained
         run: |
           test -d dist/demucs-split/_internal/torchcodec || { echo "torchcodec not bundled"; exit 1; }
+          ls dist/demucs-split/_internal/torch/_C*.so >/dev/null 2>&1 || { echo "torch._C extension not bundled"; exit 1; }
           ls dist/demucs-split/_internal/libavcodec*.dylib >/dev/null || { echo "FFmpeg not bundled"; exit 1; }
           if find dist/demucs-split -name '*.dylib' -o -name '*.so' | xargs otool -L 2>/dev/null | grep -qE '/opt/homebrew|/usr/local/'; then
             echo "Bundle still references Homebrew/usr-local libraries"; exit 1
@@ -121,6 +123,7 @@ jobs:
             --name demucs-split `
             --add-data "${demucsPath};demucs" `
             --collect-all numpy `
+            --collect-all torch `
             --collect-all torchcodec `
             demucs_split.py
 
@@ -128,6 +131,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path dist/demucs-split/_internal/torchcodec)) { throw "torchcodec not bundled" }
+          if (-not (Get-ChildItem dist/demucs-split/_internal/torch -Filter '_C*.pyd' -ErrorAction SilentlyContinue)) { throw "torch._C extension not bundled" }
           if (-not (Get-ChildItem dist/demucs-split/_internal -Filter 'avcodec-*.dll')) { throw "FFmpeg not bundled" }
 
       - name: Package

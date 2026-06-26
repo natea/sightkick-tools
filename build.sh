@@ -10,6 +10,7 @@ pyinstaller \
   --name demucs-split \
   --add-data "$DEMUCS_PATH:demucs" \
   --collect-all numpy \
+  --collect-all torch \
   --collect-all torchcodec \
   -y \
   demucs_split.py
