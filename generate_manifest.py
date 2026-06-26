@@ -7,7 +7,10 @@ version, out_path, root = sys.argv[1], sys.argv[2], sys.argv[3]
 files = []
 for dirpath, _dirnames, filenames in os.walk(root):
     for name in filenames:
-        rel = os.path.relpath(os.path.join(dirpath, name), root)
+        full = os.path.join(dirpath, name)
+        if os.path.islink(full):
+            continue
+        rel = os.path.relpath(full, root)
         files.append(rel.replace(os.sep, "/"))
 
 files.sort()
