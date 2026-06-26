@@ -83,13 +83,27 @@ jobs:
             --password "$NOTARIZATION_PWD" \
             --wait
 
+      - name: Generate manifest
+        run: python generate_manifest.py "${{ github.event.inputs.version }}" manifest-mac-arm64.json dist/demucs-split
+
       - name: Package
         run: tar -czf demucs-split-mac-arm64.tar.gz -C dist demucs-split
+
+      - name: Verify archive matches manifest
+        run: |
+          rm -rf verify && mkdir verify
+          tar -xzf demucs-split-mac-arm64.tar.gz -C verify
+          count=$(find verify/demucs-split -type f | wc -l | tr -d ' ')
+          expected=$(python -c "import json;print(json.load(open('manifest-mac-arm64.json'))['fileCount'])")
+          echo "extracted $count, expected $expected"
+          test "$count" = "$expected"
 
       - uses: actions/upload-artifact@v4
         with:
           name: mac-arm64
-          path: demucs-split-mac-arm64.tar.gz
+          path: |
+            demucs-split-mac-arm64.tar.gz
+            manifest-mac-arm64.json
 
   build-windows:
     runs-on: windows-latest
@@ -134,14 +148,31 @@ jobs:
           if (-not (Get-ChildItem dist/demucs-split/_internal/torch -Filter '_C*.pyd' -ErrorAction SilentlyContinue)) { throw "torch._C extension not bundled" }
           if (-not (Get-ChildItem dist/demucs-split/_internal -Filter 'avcodec-*.dll')) { throw "FFmpeg not bundled" }
 
+      - name: Generate manifest
+        shell: pwsh
+        run: python generate_manifest.py "${{ github.event.inputs.version }}" manifest-win-x64.json dist/demucs-split
+
       - name: Package
         shell: pwsh
-        run: Compress-Archive -Path dist\demucs-split -DestinationPath demucs-split-win-x64.zip
+        run: tar -czf demucs-split-win-x64.tar.gz -C dist demucs-split
+
+      - name: Verify archive matches manifest
+        shell: pwsh
+        run: |
+          if (Test-Path verify) { Remove-Item verify -Recurse -Force }
+          New-Item -ItemType Directory verify | Out-Null
+          tar -xzf demucs-split-win-x64.tar.gz -C verify
+          $count = (Get-ChildItem verify/demucs-split -Recurse -File).Count
+          $expected = (Get-Content manifest-win-x64.json | ConvertFrom-Json).fileCount
+          Write-Host "extracted $count, expected $expected"
+          if ($count -ne $expected) { throw "archive/manifest file count mismatch" }
 
       - uses: actions/upload-artifact@v4
         with:
           name: win-x64
-          path: demucs-split-win-x64.zip
+          path: |
+            demucs-split-win-x64.tar.gz
+            manifest-win-x64.json
 
   create-release:
     needs: [build-mac-arm64, build-windows]
