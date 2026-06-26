@@ -83,11 +83,11 @@ jobs:
             --password "$NOTARIZATION_PWD" \
             --wait
 
-      - name: Generate manifest
-        run: python generate_manifest.py "${{ github.event.inputs.version }}" manifest-mac-arm64.json dist/demucs-split
-
       - name: Package
         run: tar -czf demucs-split-mac-arm64.tar.gz -C dist demucs-split
+
+      - name: Generate manifest
+        run: python generate_manifest.py "${{ github.event.inputs.version }}" manifest-mac-arm64.json dist/demucs-split demucs-split-mac-arm64.tar.gz
 
       - name: Verify archive matches manifest
         run: |
@@ -148,13 +148,13 @@ jobs:
           if (-not (Get-ChildItem dist/demucs-split/_internal/torch -Filter '_C*.pyd' -ErrorAction SilentlyContinue)) { throw "torch._C extension not bundled" }
           if (-not (Get-ChildItem dist/demucs-split/_internal -Filter 'avcodec-*.dll')) { throw "FFmpeg not bundled" }
 
-      - name: Generate manifest
-        shell: pwsh
-        run: python generate_manifest.py "${{ github.event.inputs.version }}" manifest-win-x64.json dist/demucs-split
-
       - name: Package
         shell: pwsh
         run: tar -czf demucs-split-win-x64.tar.gz -C dist demucs-split
+
+      - name: Generate manifest
+        shell: pwsh
+        run: python generate_manifest.py "${{ github.event.inputs.version }}" manifest-win-x64.json dist/demucs-split demucs-split-win-x64.tar.gz
 
       - name: Verify archive matches manifest
         shell: pwsh
